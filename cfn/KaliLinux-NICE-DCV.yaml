@@ -1551,6 +1551,7 @@ Resources:
                 [Unit]
                 Description=Create DCV virtual session
                 After=default.target network.target
+                Requires=dcvserver.service
 
                 [Service]
                 ExecStart=/opt/dcv/dcv-virtual-session.sh
