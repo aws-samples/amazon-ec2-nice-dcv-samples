@@ -1823,7 +1823,7 @@ Resources:
                   New-PAAccount -AcceptTOS -Force
                   $PublicIp = (Invoke-WebRequest -UseBasicParsing -Uri 'https://checkip.amazonaws.com').Content.Trim()
                   $certNames = @($PublicIp)
-                  $cert = New-PACertificate $certNames -Plugin WebSelfHost -Profile shortlived -AcceptTOS -Name $acmeName
+                  $cert = New-PACertificate $certNames -Plugin WebSelfHost -Profile shortlived -AcceptTOS -Name $acmeName -CertKeyLength ec-384
                 } else {
                   Set-PAAccount
                   $renewed = Submit-Renewal -Name $acmeName
@@ -1844,8 +1844,7 @@ Resources:
                 if ($tsgs.SSLCertificateSHA1Hash -ne $cert.Thumbprint) {
                   $oldHash = $tsgs.SSLCertificateSHA1Hash
                   Set-CimInstance -InputObject $tsgs -Property @{ SSLCertificateSHA1Hash = $cert.Thumbprint }
-                  Restart-Service -Name TermService -Force
-                  if (($renewed) -and (Test-Path "Cert:\LocalMachine\My\$($oldHash)")) {
+                  if (Test-Path "Cert:\LocalMachine\My\$($oldHash)") {
                     Get-ChildItem Cert:\LocalMachine\My\$($oldHash) | Remove-Item -Force
                   }
                 }

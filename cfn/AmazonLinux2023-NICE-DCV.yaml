@@ -1759,7 +1759,7 @@ Resources:
                     sleep 45
 
                     IP_ADDR=$(curl -s checkip.amazonaws.com)
-                    certbot certonly -n --agree-tos --standalone --preferred-profile shortlived --ip-address $IP_ADDR
+                    certbot certonly -n --agree-tos --standalone --preferred-profile shortlived --key-type ecdsa --elliptic-curve secp384r1 --ip-address $IP_ADDR
 
                     # DCV TLS cert: https://docs.aws.amazon.com/dcv/latest/adminguide/manage-cert.html
                     if [ -d "/etc/letsencrypt/live/$IP_ADDR/" ]; then
