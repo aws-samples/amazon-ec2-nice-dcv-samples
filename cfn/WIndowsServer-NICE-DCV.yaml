@@ -1566,6 +1566,15 @@ Resources:
                   netsh int portproxy add v6tov6 listenport=443 connectaddress=::1 connectport=${listenPort}
                 )
 
+                @echo https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389
+                reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v ProductName | findstr /C:"Server 2025">nul && (
+                  powershell -Command "Get-TlsEccCurve"
+                  powershell -Command "Enable-TlsEccCurve x25519_mlkem768 0"
+                  powershell -Command "Enable-TlsEccCurve secp256r1_mlkem768 1"
+                  powershell -Command "Enable-TlsEccCurve secp384r1_mlkem1024 2"
+                  powershell -Command "Get-TlsEccCurve"
+                )
+
                 time /t >> c:\windows\temp\dcv-install.txt
 
                 exit
