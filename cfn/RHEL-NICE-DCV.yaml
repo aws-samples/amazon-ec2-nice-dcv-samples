@@ -2161,6 +2161,12 @@ Resources:
                   rm -f /opt/ReverseProxy
                 fi
 
+                # PQC: https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/security_hardening/using-the-system-wide-cryptographic-policies_security-hardening
+                if (echo $OS_VERSION | grep -q 9); then
+                  dnf install -q -y crypto-policies-scripts
+                  update-crypto-policies --set DEFAULT:PQ
+                fi
+
                 rm -f ${!0}
               mode: "000740"
               owner: "root"

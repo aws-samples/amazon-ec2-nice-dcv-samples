@@ -2159,6 +2159,11 @@ Resources:
                   rm -f /opt/ReverseProxy
                 fi
 
+                # PQC: https://docs.aws.amazon.com/linux/al2023/ug/crypto-policies-pq.html
+                dnf install -q -y crypto-policies-scripts
+                dnf update -y crypto-policies crypto-policies-scripts
+                update-crypto-policies --set DEFAULT:PQ
+
                 rm -f ${!0}
               mode: "000740"
               owner: "root"
