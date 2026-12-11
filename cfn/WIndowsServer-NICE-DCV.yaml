@@ -835,7 +835,7 @@ Resources:
               - Effect: Allow
                 Action:
                   - s3:GetObject
-                Resource: !Sub arn:aws:s3:::dcv-license.${AWS::Region}/*
+                Resource: !Sub arn:${AWS::Partition}:s3:::dcv-license.${AWS::Region}/*
         - !If
           - isGPUinstall
           - PolicyName: gpuDrivers
@@ -1569,9 +1569,9 @@ Resources:
                 @echo https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389
                 reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v ProductName | findstr /C:"Server 2025">nul && (
                   powershell -Command "Get-TlsEccCurve"
-                  powershell -Command "Enable-TlsEccCurve x25519_mlkem768 0"
-                  powershell -Command "Enable-TlsEccCurve secp256r1_mlkem768 1"
-                  powershell -Command "Enable-TlsEccCurve secp384r1_mlkem1024 2"
+                  powershell -Command "Enable-TlsEccCurve X25519_MLKEM768 0"
+                  powershell -Command "Enable-TlsEccCurve SecP256r1_MLKEM768 1"
+                  powershell -Command "Enable-TlsEccCurve SecP384r1_MLKEM1024 2"
                   powershell -Command "Get-TlsEccCurve"
                 )
 
