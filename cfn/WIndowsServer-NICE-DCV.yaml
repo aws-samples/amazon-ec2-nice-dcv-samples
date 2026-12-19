@@ -1839,22 +1839,23 @@ Resources:
                 }
 
                 $cert = Get-PACertificate -Name $acmeName
-                # DCV cert paths
-                $dcvDir = 'C:\Windows\System32\config\systemprofile\AppData\Local\NICE\dcv'
-                New-Item -Path "$dcvDir\dcv.pem" -ItemType SymbolicLink -Value $cert.FullChainFile -Force
-                New-Item -Path "$dcvDir\dcv.key" -ItemType SymbolicLink -Value $cert.KeyFile       -Force
-
-                # Import for RDP use only
-                if (-not (Test-Path "Cert:\LocalMachine\My\$($cert.Thumbprint)")) {
-                  Import-PfxCertificate -FilePath $cert.PfxFullChain -CertStoreLocation Cert:\LocalMachine\My -Password $cert.PfxPass
-                }
-                # Bind to RDP only if different. Remove old cert from store to avoid clutter
-                $tsgs = Get-CimInstance -Namespace root\cimv2\terminalservices -ClassName Win32_TSGeneralSetting -Filter "TerminalName='RDP-tcp'"
-                if ($tsgs.SSLCertificateSHA1Hash -ne $cert.Thumbprint) {
-                  $oldHash = $tsgs.SSLCertificateSHA1Hash
-                  Set-CimInstance -InputObject $tsgs -Property @{ SSLCertificateSHA1Hash = $cert.Thumbprint }
-                  if (Test-Path "Cert:\LocalMachine\My\$($oldHash)") {
-                    Get-ChildItem Cert:\LocalMachine\My\$($oldHash) | Remove-Item -Force
+                if ($cert) {
+                  # DCV cert paths
+                  $dcvDir = 'C:\Windows\System32\config\systemprofile\AppData\Local\NICE\dcv'
+                  New-Item -Path "$dcvDir\dcv.pem" -ItemType SymbolicLink -Value $cert.FullChainFile -Force
+                  New-Item -Path "$dcvDir\dcv.key" -ItemType SymbolicLink -Value $cert.KeyFile       -Force
+                  # Import for RDP use only
+                  if (-not (Test-Path "Cert:\LocalMachine\My\$($cert.Thumbprint)")) {
+                    Import-PfxCertificate -FilePath $cert.PfxFullChain -CertStoreLocation Cert:\LocalMachine\My -Password $cert.PfxPass
+                  }
+                  # Bind to RDP only if different. Remove old cert from store to avoid clutter
+                  $tsgs = Get-CimInstance -Namespace root\cimv2\terminalservices -ClassName Win32_TSGeneralSetting -Filter "TerminalName='RDP-tcp'"
+                  if ($tsgs.SSLCertificateSHA1Hash -ne $cert.Thumbprint) {
+                    $oldHash = $tsgs.SSLCertificateSHA1Hash
+                    Set-CimInstance -InputObject $tsgs -Property @{ SSLCertificateSHA1Hash = $cert.Thumbprint }
+                    if (Test-Path "Cert:\LocalMachine\My\$($oldHash)") {
+                      Get-ChildItem Cert:\LocalMachine\My\$($oldHash) | Remove-Item -Force
+                    }
                   }
                 }
                 exit
