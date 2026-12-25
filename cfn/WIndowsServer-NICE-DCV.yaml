@@ -110,7 +110,7 @@ Metadata:
       ingressIPv6:
         default: "Allowed source prefix (IPv6)"
       allowRDPport:
-        default: "Allow remote desktop inbound"
+        default: "Allow RDP (remote desktop protocol) inbound"
 
       enableCloudFront:
         default: "Create Amazon CloudFront distribution"
@@ -980,6 +980,31 @@ Resources:
             FromPort: 3389
             ToPort: 3389
             CidrIpv6: ::1/128
+        - !If
+          - createSgRDP
+          - Description: RDP-UDP (IPv4)
+            IpProtocol: udp
+            FromPort: 3389
+            ToPort: 3389
+            CidrIp: !Ref ingressIPv4
+          - Description: RDP-UDP (IPv4)
+            IpProtocol: udp
+            FromPort: 3389
+            ToPort: 3389
+            CidrIp: 127.0.0.1/32
+        - !If
+          - createSgRDP
+          - Description: RDP-UDP (IPv6)
+            IpProtocol: udp
+            FromPort: 3389
+            ToPort: 3389
+            CidrIpv6: !Ref ingressIPv6
+          - Description: RDP-UDP (IPv6)
+            IpProtocol: udp
+            FromPort: 3389
+            ToPort: 3389
+            CidrIpv6: ::1/128
+
       SecurityGroupEgress:
         - Description: Allow all outbound traffic (IPv4)
           IpProtocol: "-1"
@@ -2169,6 +2194,11 @@ Resources:
       PortRanges:
         - FromPort: !Ref listenPort
           ToPort: !Ref listenPort
+        - !If
+          - createSgRDP
+          - FromPort: 3389
+            ToPort: 3389
+          - !Ref AWS::NoValue
 
   agaTcpEndpointGroup:
     Type: AWS::GlobalAccelerator::EndpointGroup
