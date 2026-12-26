@@ -117,11 +117,15 @@ In most cases, the default values are sufficient. You will need to specify value
 
 #### Web Server
 
+- `allowWebServerPorts` : allow inbound HTTP/HTTPS to EC2 instance. HTTP is required to install valid [DCV certificate](#tls-certificate). *Template does not install web server*
+
+### CloudFront
+
 - `enableCloudFront`: [create](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/distribution-web-creating-console.html) a [Amazon CloudFront](https://aws.amazon.com/cloudfront/) distribution to your EC2 instance. Associated charges are listed on [Amazon CloudFront pricing](https://aws.amazon.com/cloudfront/pricing/) page. Default is `No`
 - `originType`: either `EC2` [custom origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistS3AndCustomOrigins.html#concept_CustomOrigin) or `VPC origin`. Most [AWS Regions](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html#vpc-origins-supported-regions) support [VPC Origins](https://aws.amazon.com/blogs/networking-and-content-delivery/introducing-cloudfront-virtual-private-cloud-vpc-origins-shield-your-web-applications-from-public-internet/), which allow CloudFront to deliver content even if your EC2 instance is in a VPC private subnet. Enable `assignStaticIP` if using `EC2` origin. Default is `EC2`
-- `allowWebServerPorts` : allow inbound HTTP/HTTPS to EC2 instance. This option is not related to `enableCloudFront`
-
-*CloudFormation template does not install web server on EC2 instance.*
+- `cfCertificateArn`: [ARN](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html) of [ACM certificate](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html) in us-east-1 Region to associate with CloudFront distribution. You can [request](https://docs.aws.amazon.com/acm/latest/userguide/acm-public-certificates.html) a public certificate from [AWS Certificate Manager](https://aws.amazon.com/certificate-manager/) at [no additional charge](https://aws.amazon.com/certificate-manager/pricing/). Leave blank not to associate a certificate
+- `cfMinimumProtocolVersion`: viewer connection [security policy](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html). Default is `TLSv1.3_2025`. Requires certificate association
+- `cfAliases`: [alternate domain name](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/CNAMEs.html) (also known as a CNAME) in lowercase. You will need to create CNAME or A alias DNS records to [route traffic](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-to-cloudfront-distribution.html) to your CloudFront distribution using your domain name. Requires certificate association 
 
 #### EBS
 

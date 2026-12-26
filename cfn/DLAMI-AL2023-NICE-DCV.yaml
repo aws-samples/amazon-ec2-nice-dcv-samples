@@ -55,9 +55,15 @@ Metadata:
       - Label:
           default: Web server
         Parameters:
+          - allowWebServerPorts
+      - Label:
+          default: CloudFront
+        Parameters:
           - enableCloudFront
           - originType
-          - allowWebServerPorts
+          - cfCertificateArn
+          - cfMinimumProtocolVersion
+          - cfAliases
       - Label:
           default: EBS volume
         Parameters:
@@ -116,12 +122,19 @@ Metadata:
       installWebmin:
         default: "Install Webmin"
 
+      allowWebServerPorts:
+        default: "Allow HTTP/HTTPS inbound to EC2 instance"
+
       enableCloudFront:
         default: "Create Amazon CloudFront distribution"
       originType:
         default: "CloudFront origin type"
-      allowWebServerPorts:
-        default: "Allow HTTP/HTTPS inbound to EC2 instance"
+      cfCertificateArn:
+        default: Custom SSL/TLS certificate in us-east-1 Region ARN
+      cfMinimumProtocolVersion:
+        default: Minimum viewer SSL/TLS protocol version
+      cfAliases:
+        default: Custom domain names (CNAMEs) separated by commas
 
       volumeSize:
         default: "Volume size (GiB)"
@@ -368,6 +381,16 @@ Parameters:
       - "No"
     Default: "No"
 
+  allowWebServerPorts:
+    Type: String
+    Description: HTTP is needed for IP address certificate
+    AllowedValues:
+      - "No"
+      - HTTP-and-HTTPS
+      - HTTP
+      - HTTPS
+    Default: "HTTP"
+
   enableCloudFront:
     Type: String
     Description: https://docs.aws.amazon.com/cloudfront/
@@ -382,15 +405,26 @@ Parameters:
       - "EC2"
       - "VPC Origin"
     Default: "EC2"
-  allowWebServerPorts:
+  cfCertificateArn:
     Type: String
-    Description: HTTP is needed for IP address certificate
+    Description: https://us-east-1.console.aws.amazon.com/acm/certificates/list
+  cfMinimumProtocolVersion:
+    Type: String
+    Description: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html
     AllowedValues:
-      - "No"
-      - HTTP-and-HTTPS
-      - HTTP
-      - HTTPS
-    Default: "HTTP"
+      - "TLSv1.3_2025"
+      - "TLSv1.2_2025"
+      - "TLSv1.2_2021"
+      - "TLSv1.2_2019"
+      - "TLSv1.2_2018"
+      - "TLSv1_2016"
+      - "TLSv1"
+      - "SSLv3"
+    Default: "TLSv1.3_2025"
+  cfAliases:
+    Type: String
+    Description: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/CNAMEs.html
+    Default: ""
 
   volumeSize:
     Type: Number
@@ -798,6 +832,21 @@ Parameters:
       - "No"
     Default: "Yes"
 
+Rules:
+  customOriginRequiresPublicIP:
+    RuleCondition: !And
+      - !Equals [!Ref enableCloudFront, "Yes"]
+      - !Equals [!Ref originType, "EC2"]
+    Assertions:
+      - Assert: !Equals [!Ref displayPublicIP, "Yes"]
+        AssertDescription: CloudFront origin type "EC2" requires EC2 instance in public subnet with public IP. Select "VPC Origin" for instance without public IP
+
+  cfAliasesRequireCertificate:
+    RuleCondition: !Not [!Equals [!Ref cfAliases, ""]]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref cfCertificateArn, ""]]
+        AssertDescription: A custom certificate ARN is required when custom domain names (cfAliases) are specified
+
 Conditions:
   displayPublicIP: !Equals [!Ref displayPublicIP, "Yes"]
   useElasticIP: !And [!Condition displayPublicIP, !Equals [!Ref assignStaticIP, "Yes"]]
@@ -812,7 +861,10 @@ Conditions:
   createCFsgHTTP: !And [!Condition createCloudFront, !Condition hasCFprefix]
 
   createCloudFront: !Equals [!Ref enableCloudFront, "Yes"]
+  isUsEast1: !Equals [!Ref AWS::Region, us-east-1]
   cfVPCOrigin: !And [!Condition createCloudFront, !Equals [!Ref originType, "VPC Origin"]]
+  hasCfCertificate: !Not [!Equals [!Ref cfCertificateArn, ""]]
+  hasCfAliases: !Not [!Equals [!Ref cfAliases, ""]]
 
   createSgSSH: !Equals [!Ref allowSSHport, "Yes"]
   createBackup: !Equals [!Ref enableBackup, "Yes"]
@@ -1763,6 +1815,13 @@ Resources:
                       # certbot deploy hook
                       mv /opt/dcv-renew-cert.sh /etc/letsencrypt/renewal-hooks/deploy/
 
+                      # Webmin
+                      if [ -f /etc/webmin/miniserv.pem ]; then
+                        cat /etc/letsencrypt/live/$IP_ADDR/fullchain.pem > /etc/webmin/miniserv.pem
+                        cat /etc/letsencrypt/live/$IP_ADDR/privkey.pem >> /etc/webmin/miniserv.pem
+                        systemctl reload webmin
+                      fi
+
                       # HTTPS reverse proxy
                       if [ "${installReverseProxy}" = "Yes" ]; then
                         rm -f /etc/pki/tls/nginx/cert.pem
@@ -1798,6 +1857,11 @@ Resources:
                   systemctl daemon-reload
                   if (systemctl list-units | grep -q nginx); then
                     systemctl reload nginx
+                  fi
+                  if [ -f /etc/webmin/miniserv.pem ]; then
+                    cat /etc/letsencrypt/live/$CERT_FOLDER/fullchain.pem > /etc/webmin/miniserv.pem
+                    cat /etc/letsencrypt/live/$CERT_FOLDER/privkey.pem >> /etc/webmin/miniserv.pem
+                    systemctl reload webmin
                   fi
                 fi
               mode: "000755"
@@ -2460,7 +2524,6 @@ Resources:
 
   cfDistribution:
     Type: AWS::CloudFront::Distribution
-    DependsOn: ec2Instance
     Condition: createCloudFront
     Properties:
       DistributionConfig:
@@ -2471,7 +2534,13 @@ Resources:
               Id: !Ref ec2Instance
               VpcOriginConfig:
                 VpcOriginId: !GetAtt cfVpcOrigin.Id
-            - DomainName: !GetAtt ec2Instance.PublicDnsName
+            - DomainName: !If # PublicDnsName is captured before Elastic IP association, use Elastic IP public DNS name instead
+                - useElasticIP
+                - !Sub
+                  - "ec2-${ipDashed}.${computeDomain}.${AWS::URLSuffix}"
+                  - ipDashed: !Join ["-", !Split [".", !Ref elasticIP]]
+                    computeDomain: !If [isUsEast1, compute-1, !Sub "${AWS::Region}.compute"]
+                - !GetAtt ec2Instance.PublicDnsName
               Id: !Ref ec2Instance
               CustomOriginConfig:
                 OriginProtocolPolicy: http-only
@@ -2479,10 +2548,18 @@ Resources:
                   - TLSv1.2
         Enabled: true
         Comment: !Sub "${AWS::StackName}-CloudFront"
+        WebACLId: !Ref AWS::NoValue
         HttpVersion: http2and3
-        ViewerCertificate:
-          CloudFrontDefaultCertificate: true
-          MinimumProtocolVersion: TLSv1.2_2021
+        ViewerCertificate: !If
+          - hasCfCertificate
+          - AcmCertificateArn: !Ref cfCertificateArn
+            MinimumProtocolVersion: !Ref cfMinimumProtocolVersion
+            SslSupportMethod: "sni-only"
+          - CloudFrontDefaultCertificate: true
+        Aliases: !If
+          - hasCfAliases
+          - !Split [",", !Ref cfAliases]
+          - !Ref AWS::NoValue
         DefaultCacheBehavior:
           AllowedMethods: !Split [",", "GET,HEAD,OPTIONS,PUT,PATCH,POST,DELETE"]
           CachedMethods:
@@ -2495,6 +2572,8 @@ Resources:
           TargetOriginId: !Ref ec2Instance
           ViewerProtocolPolicy: "redirect-to-https"
       Tags:
+        - Key: Name
+          Value: !Ref AWS::StackName
         - Key: StackName
           Value: !Ref AWS::StackName
         - Key: StackId
